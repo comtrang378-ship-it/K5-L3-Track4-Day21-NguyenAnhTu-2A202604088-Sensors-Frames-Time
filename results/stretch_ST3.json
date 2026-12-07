@@ -1,0 +1,88 @@
+{
+  "method": "synthetic_planar_chessboard_zhang_calibration",
+  "seed": 20261207,
+  "image_size_px": [
+    1600,
+    900
+  ],
+  "board_inner_corners": [
+    9,
+    7
+  ],
+  "square_size_m": 0.12,
+  "corner_noise_sigma_px": 0.2,
+  "ground_truth_intrinsics": [
+    [
+      1000.0,
+      0.0,
+      800.0
+    ],
+    [
+      0.0,
+      980.0,
+      450.0
+    ],
+    [
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "center_only": {
+    "n_views": 15,
+    "mean_board_center_px": [
+      860.0564474606274,
+      495.2005261401094
+    ],
+    "intrinsics_estimate": [
+      [
+        2219.927083168331,
+        -1.9464185579897813,
+        827.4024104723625
+      ],
+      [
+        0.0,
+        2175.9944284955895,
+        511.9713931117899
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "fx_estimate_px": 2219.927083168331,
+    "fy_estimate_px": 2175.9944284955895,
+    "fx_error_pct": 121.99270831683312,
+    "reprojection_rms_px": 0.3187934535614152
+  },
+  "spread_across_image": {
+    "n_views": 15,
+    "mean_board_center_px": [
+      828.6573912188305,
+      527.6264735697488
+    ],
+    "intrinsics_estimate": [
+      [
+        978.1269604850087,
+        0.009675713888254951,
+        803.6664796908807
+      ],
+      [
+        0.0,
+        960.4955232997651,
+        452.1357567543052
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "fx_estimate_px": 978.1269604850087,
+    "fy_estimate_px": 960.4955232997651,
+    "fx_error_pct": -2.187303951499132,
+    "reprojection_rms_px": 0.45330918406041076
+  },
+  "interpretation": "Near-frontal center-only views can have low reprojection error while focal length is poorly constrained; varied tilts and image coverage constrain intrinsics better."
+}

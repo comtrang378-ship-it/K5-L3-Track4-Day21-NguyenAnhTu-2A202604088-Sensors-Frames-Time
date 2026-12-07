@@ -8,45 +8,139 @@ import numpy as np
 
 
 def stream_stats(t) -> dict:
-    """Thống kê một luồng số đo từ mảng timestamp tăng dần.
+    """Thống kê một luồng số đo từ mảng timestamp tăng dần."""
+    t = np.asarray(t, dtype=float).reshape(-1)
 
-    Trả dict:
-      n               số mẫu
-      rate_hz         1 / chu kỳ trung vị
-      period_ms_median
-      jitter_ms_p95   phân vị 95 của |dt - chu kỳ trung vị|, ms
-      gaps            danh sách [t_bắt_đầu, độ_dài_s], mỗi phần tử là một khoảng mất mẫu: chỗ có
-                      dt (khoảng cách giữa hai mẫu liên tiếp) > 1,5 lần chu kỳ trung vị
-    Trường hợp biên: có ít hơn 2 mẫu thì ném ValueError.
-    Ví dụ: t = [0, 0.1, 0.2, 0.5, 0.6] → rate_hz = 10, gaps = [[0.2, 0.3]].
-    """
-    raise NotImplementedError("TODO CP1: stream_stats")
+    if len(t) < 2:
+        raise ValueError("Cần ít nhất 2 timestamp")
+
+    if not np.all(np.isfinite(t)):
+        raise ValueError("Timestamp phải là số hữu hạn")
+
+    dt = np.diff(t)
+
+    if np.any(dt <= 0):
+        raise ValueError("Timestamp phải tăng dần")
+
+    period = float(np.median(dt))
+    rate = 1.0 / period
+
+    jitter = float(np.percentile(np.abs(dt - period), 95) * 1000)
+
+    # Khoảng mất mẫu: dt lớn hơn 1.5 lần chu kỳ trung vị
+    gap_indices = np.where(dt > 1.5 * period)[0]
+
+    gaps = [
+        [float(t[i]), float(dt[i])]
+        for i in gap_indices
+    ]
+
+    return {
+        "n": int(len(t)),
+        "rate_hz": float(rate),
+        "period_ms_median": float(period * 1000),
+        "jitter_ms_p95": jitter,
+        "gaps": gaps,
+    }
 
 
 def sample_age(t_stream, t_query) -> np.ndarray:
-    """Độ cũ (s) của mẫu mới nhất có timestamp ≤ t_query, tính cho từng t_query.
+    """Độ cũ của mẫu mới nhất có timestamp <= từng t_query."""
+    t_stream = np.asarray(t_stream, dtype=float).reshape(-1)
+    t_query = np.asarray(t_query, dtype=float)
 
-    Trả NaN nếu trước t_query chưa có mẫu nào. Mẫu có timestamp đúng bằng t_query có độ cũ 0.
-    Ví dụ: t_stream = [0, 0.1, 0.2], t_query = [-0.05, 0.1, 0.27] → [nan, 0, 0.07].
-    """
-    raise NotImplementedError("TODO CP1: sample_age")
+    if len(t_stream) == 0:
+        return np.full(t_query.shape, np.nan, dtype=float)
+
+    if not np.all(np.isfinite(t_stream)):
+        raise ValueError("Timestamp của stream phải hữu hạn")
+
+    if np.any(np.diff(t_stream) < 0):
+        raise ValueError("t_stream phải tăng dần")
+
+    # side='right': nếu timestamp bằng nhau thì chọn mẫu cuối cùng
+    indices = np.searchsorted(t_stream, t_query, side="right") - 1
+
+    result = np.full(t_query.shape, np.nan, dtype=float)
+
+    valid = indices >= 0
+    result[valid] = t_query[valid] - t_stream[indices[valid]]
+
+    return result
+
 
 
 def integrate_gyro(t, w) -> np.ndarray:
-    """Góc yaw ψ(t) (rad) tích phân từ tốc độ góc w (rad/s) bằng quy tắc hình thang, ψ(t[0]) = 0.
+    """Tích phân tốc độ góc bằng quy tắc hình thang."""
+    t = np.asarray(t, dtype=float).reshape(-1)
+    w = np.asarray(w, dtype=float).reshape(-1)
 
-    Ví dụ: w = 0,01 rad/s không đổi trong 60 s → ψ cuối = 0,6 rad (slide 12).
-    """
-    raise NotImplementedError("TODO CP1: integrate_gyro")
+    if len(t) != len(w):
+        raise ValueError("t và w phải có cùng số phần tử")
+
+    if len(t) == 0:
+        return np.array([], dtype=float)
+
+    if len(t) == 1:
+        return np.zeros(1, dtype=float)
+
+    if not np.all(np.isfinite(t)) or not np.all(np.isfinite(w)):
+        raise ValueError("t và w phải chứa các giá trị hữu hạn")
+
+    dt = np.diff(t)
+
+    if np.any(dt <= 0):
+        raise ValueError("Timestamp phải tăng dần")
+
+    # Tích phân hình thang:
+    # psi[i] = psi[i-1] + (w[i-1] + w[i]) / 2 * dt
+    increments = 0.5 * (w[:-1] + w[1:]) * dt
+
+    psi = np.zeros(len(t), dtype=float)
+    psi[1:] = np.cumsum(increments)
+
+    return psi
 
 
 def dead_reckon(t, a, v0: float = 0.0, p0: float = 0.0) -> np.ndarray:
-    """Vị trí (m) dọc một trục từ gia tốc a (m/s²): tích phân hình thang hai lần, v(t[0]) = v0, p(t[0]) = p0.
+    """Tích phân gia tốc hai lần bằng quy tắc hình thang."""
+    t = np.asarray(t, dtype=float).reshape(-1)
+    a = np.asarray(a, dtype=float).reshape(-1)
 
-    Ví dụ: a = 0,05 m/s² không đổi, v0 = 0, sau 30 s → p = 22,5 m (slide 13).
-    """
-    raise NotImplementedError("TODO CP1: dead_reckon")
+    if len(t) != len(a):
+        raise ValueError("t và a phải có cùng số phần tử")
 
+    if len(t) == 0:
+        return np.array([], dtype=float)
+
+    if len(t) == 1:
+        return np.array([float(p0)], dtype=float)
+
+    if not np.all(np.isfinite(t)) or not np.all(np.isfinite(a)):
+        raise ValueError("t và a phải chứa các giá trị hữu hạn")
+
+    dt = np.diff(t)
+
+    if np.any(dt <= 0):
+        raise ValueError("Timestamp phải tăng dần")
+
+    # Tích phân gia tốc để lấy vận tốc
+    v = np.empty(len(t), dtype=float)
+    v[0] = float(v0)
+
+    v[1:] = v0 + np.cumsum(
+        0.5 * (a[:-1] + a[1:]) * dt
+    )
+
+    # Tích phân vận tốc để lấy vị trí
+    p = np.empty(len(t), dtype=float)
+    p[0] = float(p0)
+
+    p[1:] = p0 + np.cumsum(
+        0.5 * (v[:-1] + v[1:]) * dt
+    )
+
+    return p
 
 # ---------------------------------------------------------------- cho sẵn
 def outage_report(outage: dict) -> dict:

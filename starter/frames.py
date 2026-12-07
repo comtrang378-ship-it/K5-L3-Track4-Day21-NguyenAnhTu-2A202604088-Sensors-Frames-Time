@@ -10,28 +10,55 @@ import numpy as np
 
 def make_T(R, t) -> np.ndarray:
     """Ghép R (3×3) và t (3,) thành T (4×4), hàng cuối [0 0 0 1]."""
-    raise NotImplementedError("TODO CP3: make_T")
+    R = np.asarray(R, dtype=float)
+    t = np.asarray(t, dtype=float).reshape(-1)
+
+    if R.shape != (3, 3):
+        raise ValueError("R phải có shape (3, 3)")
+    if t.shape != (3,):
+        raise ValueError("t phải có 3 phần tử")
+
+    T = np.eye(4, dtype=float)
+    T[:3, :3] = R
+    T[:3, 3] = t
+    return T
+
+
 
 
 def rot_z(psi) -> np.ndarray:
-    """Ma trận xoay 3×3 quanh trục z một góc psi (rad), chiều dương ngược kim đồng hồ nhìn từ trên.
+    """Ma trận xoay 3×3 quanh trục z một góc psi (rad)."""
+    c = np.cos(psi)
+    s = np.sin(psi)
 
-    Ví dụ (slide 30): rot_z(pi/2) @ (2, 0, 0) = (0, 2, 0).
-    """
-    raise NotImplementedError("TODO CP3: rot_z")
+    return np.array([
+        [c, -s, 0.0],
+        [s,  c, 0.0],
+        [0.0, 0.0, 1.0]
+    ], dtype=float)
 
 
 def inv_T(T) -> np.ndarray:
-    """Nghịch đảo phép biến đổi cứng bằng công thức [Rᵀ, −Rᵀt] (slide 34). Không dùng np.linalg.inv."""
-    raise NotImplementedError("TODO CP3: inv_T")
+    """Nghịch đảo phép biến đổi cứng bằng công thức [Rᵀ, −Rᵀt]."""
+    T = np.asarray(T, dtype=float)
+
+    if T.shape != (4, 4):
+        raise ValueError("T phải có shape (4, 4)")
+
+    R = T[:3, :3]
+    t = T[:3, 3]
+
+    R_inv = R.T
+    t_inv = -R_inv @ t
+
+    return make_T(R_inv, t_inv)
+
 
 
 def lidar_to_camera_T(T_B_L, T_B_C) -> np.ndarray:
-    """ᶜT_L = (ᴮT_C)⁻¹ · ᴮT_L: đưa điểm từ {L} sang {C} (slide 36). Dùng chain() và inv_T().
+    """ᶜT_L = (ᴮT_C)⁻¹ · ᴮT_L: đưa điểm từ {L} sang {C}."""
+    return chain(inv_T(T_B_C), T_B_L)
 
-    Ví dụ: với calib của lab, ᴸp = (6; −1; −0,6) → ᶜp = (1; 0,3; 5,7).
-    """
-    raise NotImplementedError("TODO CP3: lidar_to_camera_T")
 
 
 # ---------------------------------------------------------------- cho sẵn
@@ -39,7 +66,7 @@ def chain(*Ts) -> np.ndarray:
     """Nhân các phép biến đổi theo đúng thứ tự truyền vào: chain(A, B, C) = A @ B @ C (slide 33). (cho sẵn)"""
     out = np.eye(4)
     for T in Ts:
-        out = np.asarray(T, float) @ out
+        out = out @ np.asarray(T, float)
     return out
 
 
@@ -52,4 +79,4 @@ def transform(T, P) -> np.ndarray:
 
 def R_B_from_C() -> np.ndarray:
     """Ma trận xoay đổi trục {C} optical → {B} body (slide 29): x_B = z_C, y_B = −x_C, z_B = −y_C. (cho sẵn)"""
-    return np.array([[0.0, 0.0, 1.0], [1.0, 0.0, 0.0], [0.0, -1.0, 0.0]])
+    return np.array([[0.0, 0.0, 1.0], [-1.0, 0.0, 0.0], [0.0, -1.0, 0.0]])
